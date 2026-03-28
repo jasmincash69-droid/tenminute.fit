@@ -1,0 +1,8 @@
+---
+// 301 redirect to homepage for any unavailable routes
+// This helps prevent broken links in Google SEO
+export const prerender = false;
+
+// Perform 301 redirect to homepage
+return Astro.redirect('/', 301);
+---

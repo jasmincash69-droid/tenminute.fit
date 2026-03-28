@@ -1,0 +1,1308 @@
+---
+// @ts-nocheck
+import site from "../../../../../data/site.json";
+
+export const prerender = false;
+
+const { sch_id, sch_sport, sch_league, teams } = Astro.params;
+
+// Decode URL parameters to handle special characters
+const decodedSport = sch_sport ? decodeURIComponent(sch_sport) : "";
+const decodedLeague = sch_league ? decodeURIComponent(sch_league) : "";
+const decodedTeams = teams ? decodeURIComponent(teams) : "";
+
+const canonicalURL = new URL(Astro.url.pathname, Astro.site || Astro.url.origin)
+	.href;
+const ogImageURL = new URL(site.og_image, Astro.site || Astro.url.origin).href;
+
+let eventData = null;
+let error = null;
+
+try {
+	const res = await fetch(
+		`https://spanelv2.andrhino.com/api/v2/schedule/${sch_id}`,
+	);
+	if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);
+	eventData = await res.json();
+
+	// If event data is not found or invalid, redirect to homepage with 301
+	if (!eventData || !eventData.id || !eventData.teams) {
+		return Astro.redirect("/", 301);
+	}
+} catch (err) {
+	console.error("Error fetching event data:", err);
+	// Redirect to homepage on error with 301 status
+	return Astro.redirect("/", 301);
+}
+
+const pageTitle = eventData?.teams
+	? `${eventData.teams} - ${site.sitename}`
+	: site.sitename;
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="generator" content={Astro.generator} />
+		<title>{pageTitle}</title>
+		<meta name="description" content={site.meta_description} />
+		<meta name="keywords" content={site.meta_keywords} />
+		<link rel="canonical" href={canonicalURL} />
+		<meta name="robots" content="index, follow" />
+
+		<!-- Open Graph / Facebook -->
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={canonicalURL} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={site.meta_description} />
+		<meta property="og:image" content={ogImageURL} />
+
+		<!-- Twitter -->
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:url" content={canonicalURL} />
+		<meta name="twitter:title" content={pageTitle} />
+		<meta name="twitter:description" content={site.meta_description} />
+		<meta name="twitter:image" content={ogImageURL} />
+
+		<style>
+			:root {
+				--bg: #0e1621;
+				--card: #1e4e5f;
+				--footer: #090e15;
+			}
+			html,
+			body {
+				height: 100%;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				font-family:
+					system-ui,
+					Segoe UI,
+					Arial;
+				font-size: 18px;
+				color: #fff;
+				min-height: 100vh;
+				overflow-x: hidden;
+				display: flex;
+				flex-direction: column;
+			}
+			main {
+				flex: 1;
+				width: 100%;
+				box-sizing: border-box;
+			}
+			.container {
+				max-width: 1100px;
+				margin: 0 auto;
+				padding: 24px;
+				box-sizing: border-box;
+				width: 100%;
+			}
+			header {
+				background: #090e15;
+				padding: 0;
+				min-height: 50px;
+				display: flex;
+				align-items: center;
+			}
+			header .brand {
+				color: #fff;
+				font-weight: 700;
+				font-size: 24px;
+				text-decoration: none;
+			}
+			header .container {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				flex-wrap: wrap;
+				gap: 12px;
+				padding: 0 24px;
+				width: 100%;
+			}
+			.back-link {
+				display: inline-block;
+				margin-bottom: 16px;
+				color: #fff;
+				text-decoration: none;
+				padding: 8px 16px;
+				background: rgba(255, 255, 255, 0.1);
+				border-radius: 4px;
+				transition: background 0.2s;
+			}
+			.back-link:hover {
+				background: rgba(255, 255, 255, 0.15);
+			}
+			.event-header {
+				display: flex;
+				align-items: center;
+				gap: 16px;
+				margin: 24px 0;
+				flex-wrap: wrap;
+			}
+			.event-logo {
+				width: 48px;
+				height: 48px;
+				border-radius: 50%;
+				object-fit: cover;
+				background: rgba(255, 255, 255, 0.05);
+			}
+			.event-info {
+				flex: 1;
+			}
+			.event-info h1 {
+				margin: 0 0 8px 0;
+				font-size: 24px;
+			}
+			.event-info .meta {
+				color: #bbb;
+				font-size: 14px;
+			}
+			.live-badge {
+				background: #c62828;
+				color: #fff;
+				font-size: 12px;
+				font-weight: 700;
+				padding: 4px 10px;
+				border-radius: 4px;
+				text-transform: uppercase;
+				display: inline-block;
+				margin-left: 12px;
+			}
+			.event-content {
+				line-height: 1.6;
+				text-align: left;
+			}
+			.event-content p {
+				margin: 12px 0;
+			}
+			.watch-live-card {
+				display: block;
+				width: 100%;
+				background: #c62828;
+				color: #fff;
+				text-align: center;
+				padding: 16px;
+				border-radius: 8px;
+				font-size: 18px;
+				font-weight: 700;
+				text-decoration: none;
+				margin-top: 24px;
+				transition: background 0.3s;
+				box-sizing: border-box;
+			}
+			.watch-live-card:hover {
+				background: #d32f2f;
+			}
+			.watch-live-message {
+				display: block;
+				width: 100%;
+				background: rgba(255, 255, 255, 0.05);
+				color: #bbb;
+				text-align: center;
+				padding: 16px;
+				border-radius: 8px;
+				font-size: 16px;
+				margin-top: 24px;
+				border: 1px solid rgba(255, 255, 255, 0.1);
+				box-sizing: border-box;
+			}
+			.back-link {
+				display: inline-block;
+				margin-bottom: 16px;
+				color: #fff;
+				text-decoration: none;
+				padding: 8px 16px;
+				background: rgba(255, 255, 255, 0.1);
+				border-radius: 4px;
+				transition: background 0.2s;
+			}
+			.back-link:hover {
+				background: rgba(255, 255, 255, 0.15);
+			}
+			.error-message {
+				color: #ff6b6b;
+				padding: 24px;
+				text-align: center;
+			}
+			footer {
+				background: var(--footer);
+				padding: 18px 0;
+				margin: 0;
+				color: #ccc;
+				width: 100vw;
+				position: relative;
+				left: 50%;
+				right: 50%;
+				margin-left: -50vw;
+				margin-right: -50vw;
+			}
+			footer .footer-inner {
+				width: 100%;
+				margin: 0;
+				padding: 0 12px;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				text-align: center;
+				box-sizing: border-box;
+			}
+			.footer-inner .sitename {
+				font-weight: 700;
+				font-size: 16px;
+				margin-bottom: 6px;
+			}
+			.footer-links {
+				margin-top: 12px;
+				display: flex;
+				gap: 16px;
+				justify-content: center;
+				flex-wrap: wrap;
+			}
+			.footer-links a {
+				color: #bbb;
+			}
+			.policy-links {
+				margin-top: 12px;
+				display: flex;
+				gap: 12px;
+				justify-content: center;
+				flex-wrap: wrap;
+				padding-top: 12px;
+				border-top: 1px solid #333;
+				width: 100%;
+				max-width: 100vw;
+			}
+			.policy-links a {
+				color: #999;
+				font-size: 13px;
+			}
+
+			.content-layout {
+				display: grid;
+				grid-template-columns: 1fr 300px;
+				gap: 24px;
+				margin-top: 24px;
+			}
+			.main-content {
+				min-width: 0;
+			}
+			.sidebar {
+				position: sticky;
+				top: 24px;
+				height: fit-content;
+			}
+			.sidebar-widget {
+				background: rgba(30, 78, 95, 0.3);
+				border-radius: 8px;
+				margin-bottom: 16px;
+				border: 1px solid rgba(255, 255, 255, 0.05);
+			}
+			.social-links-widget {
+				padding: 12px;
+			}
+			.social-links-widget h3 {
+				margin: 0;
+				padding: 0 0 10px 0;
+				font-size: 18px;
+				color: #fff;
+				border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+			}
+			.social-links-grid {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+				margin-top: 10px;
+			}
+			.social-link-item {
+				display: block;
+				border-radius: 6px;
+				overflow: hidden;
+				transition:
+					transform 0.2s,
+					box-shadow 0.2s;
+			}
+			.social-link-item:hover {
+				transform: scale(1.03);
+				box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+			}
+			.social-link-item img {
+				width: 100%;
+				height: auto;
+				display: block;
+			}
+
+			.seo-content {
+				margin-top: 32px;
+				padding: 24px;
+				background: var(--card);
+				border-radius: 8px;
+				color: #e0e0e0;
+				line-height: 1.8;
+			}
+			.seo-content h1 {
+				font-size: 28px;
+				color: #fff;
+				margin: 0 0 16px 0;
+				line-height: 1.3;
+			}
+			.seo-content h2 {
+				font-size: 22px;
+				color: #fff;
+				margin: 28px 0 14px 0;
+				line-height: 1.4;
+			}
+			.seo-content p {
+				margin: 0 0 16px 0;
+				font-size: 16px;
+			}
+			.seo-content strong {
+				color: #fff;
+				font-weight: 600;
+			}
+
+			.stream-links-section {
+				margin-top: 24px;
+			}
+			.stream-links-title {
+				margin: 0 0 16px 0;
+				font-size: 20px;
+				color: #fff;
+			}
+			.stream-links-grid {
+				display: flex;
+				flex-direction: column;
+				gap: 16px;
+			}
+			.stream-link-card {
+				display: block;
+				background: linear-gradient(135deg, #1e4e5f 0%, #2a6f87 100%);
+				border-radius: 12px;
+				padding: 16px;
+				text-decoration: none;
+				color: #fff;
+				transition:
+					transform 0.2s,
+					box-shadow 0.2s;
+				border: 1px solid rgba(255, 255, 255, 0.1);
+			}
+			.stream-link-card:hover {
+				transform: translateY(-4px);
+				box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+			}
+			.stream-link-header {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				margin-bottom: 12px;
+			}
+			.stream-link-name {
+				font-size: 18px;
+				font-weight: 700;
+			}
+			.stream-link-badge {
+				background: #4caf50;
+				padding: 4px 10px;
+				border-radius: 20px;
+				font-size: 12px;
+				font-weight: 600;
+			}
+			.stream-link-details {
+				display: grid;
+				grid-template-columns: repeat(2, 1fr);
+				gap: 8px;
+				font-size: 13px;
+				color: #b0d4db;
+				margin-bottom: 12px;
+			}
+			.stream-detail {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+			}
+			.stream-detail span {
+				font-size: 14px;
+			}
+			.stream-link-cta {
+				background: #c62828;
+				text-align: center;
+				padding: 10px;
+				border-radius: 6px;
+				font-weight: 600;
+				font-size: 14px;
+				transition: background 0.2s;
+			}
+			.stream-link-card:hover .stream-link-cta {
+				background: #d32f2f;
+			}
+
+			.ad-banner {
+				margin: 24px 0;
+				display: flex;
+				justify-content: center;
+				align-items: center;
+				min-height: 90px;
+			}
+			.ad-desktop {
+				display: block;
+			}
+			.ad-mobile {
+				display: none;
+			}
+
+			.sticky-ad {
+				position: fixed;
+				bottom: 0;
+				left: 0;
+				right: 0;
+				background: rgba(0, 0, 0, 0.95);
+				padding: 10px;
+				display: flex;
+				justify-content: center;
+				align-items: center;
+				z-index: 9999;
+				box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.5);
+				transition: transform 0.3s ease;
+			}
+			.sticky-ad.hidden {
+				transform: translateY(100%);
+			}
+			.sticky-ad-content {
+				display: flex;
+				justify-content: center;
+				align-items: center;
+			}
+			.sticky-ad-close {
+				position: absolute;
+				top: 5px;
+				right: 10px;
+				background: #c62828;
+				border: none;
+				color: #fff;
+				font-size: 18px;
+				width: 24px;
+				height: 24px;
+				border-radius: 50%;
+				cursor: pointer;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				line-height: 1;
+				padding: 0;
+				transition: background 0.2s;
+				font-weight: 700;
+			}
+			.sticky-ad-close:hover {
+				background: #d32f2f;
+			}
+
+			@media (max-width: 968px) {
+				.content-layout {
+					grid-template-columns: 1fr;
+					gap: 24px;
+				}
+				.sidebar {
+					position: static;
+					order: -1;
+				}
+			}
+			@media (max-width: 768px) {
+				.container {
+					padding: 16px;
+				}
+				.seo-content {
+					padding: 16px;
+					margin-top: 24px;
+				}
+				.seo-content h1 {
+					font-size: 24px;
+				}
+				.seo-content h2 {
+					font-size: 20px;
+				}
+				.seo-content p {
+					font-size: 15px;
+				}
+				.watch-live-card,
+				.watch-live-message {
+					padding: 14px 16px;
+				}
+				.ad-desktop {
+					display: none;
+				}
+				.ad-mobile {
+					display: block;
+				}
+				.ad-banner {
+					min-height: 50px;
+				}
+				.sticky-ad {
+					padding: 8px;
+				}
+				.sticky-ad-close {
+					width: 22px;
+					height: 22px;
+					font-size: 16px;
+					top: 3px;
+					right: 5px;
+				}
+			}
+		</style>
+
+		<script type="text/javascript" data-cfasync="false">
+			/*<![CDATA[/* */
+			(function () {
+				var k = window,
+					i = "bada06f07681e432c9b89f91b8e1b870",
+					t = [
+						["siteId", 79 - 942 * 478 + 5589622],
+						["minBid", 0],
+						["popundersPerIP", "0"],
+						["delayBetween", 0],
+						["default", false],
+						["defaultPerDay", 0],
+						["topmostLayer", "auto"],
+					],
+					a = [
+						"d3d3LmRpc3BsYXl2ZXJ0aXNpbmcuY29tL1ludUsvelhUUG9zL2xmb3JtYXR0ZXIubWluLmpz",
+						"ZDNtem9rdHk5NTFjNXcuY2xvdWRmcm9udC5uZXQvYWdhLWxpdGUubWluLmpz",
+						"d3d3Lm94cXVqdnJkbGRsLmNvbS9hZi91U1RleWQvaWZvcm1hdHRlci5taW4uanM=",
+						"d3d3LmF6eXBmc3NzZmpjb2xzLmNvbS94Z2EtbGl0ZS5taW4uanM=",
+					],
+					d = -1,
+					u,
+					c,
+					l = function () {
+						clearTimeout(c);
+						d++;
+						if (
+							a[d] &&
+							!(1795247053000 < new Date().getTime() && 1 < d)
+						) {
+							u = k.document.createElement("script");
+							u.type = "text/javascript";
+							u.async = !0;
+							var w =
+								k.document.getElementsByTagName("script")[0];
+							u.src = "https://" + atob(a[d]);
+							u.crossOrigin = "anonymous";
+							u.onerror = l;
+							u.onload = function () {
+								clearTimeout(c);
+								k[i.slice(0, 16) + i.slice(0, 16)] || l();
+							};
+							c = setTimeout(l, 5e3);
+							w.parentNode.insertBefore(u, w);
+						}
+					};
+				if (!k[i]) {
+					try {
+						Object.freeze((k[i] = t));
+					} catch (e) {}
+					l();
+				}
+			})();
+			/*]]>/* */
+		</script>
+	</head>
+	<body>
+		<header>
+			<div class="container">
+				<a class="brand" href="/">{site.sitename}</a>
+			</div>
+		</header>
+
+		<main class="container">
+			<div style="text-align:right">
+				<a class="back-link" href="/">← Back to Schedule</a>
+			</div>
+
+			<div class="ad-banner">
+				<div class="ad-desktop">
+					<script type="text/javascript">
+						atOptions = {
+							key: "5194438181bace0f74e7b8f17db001fa",
+							format: "iframe",
+							height: 90,
+							width: 728,
+							params: {},
+						};
+					</script>
+					<script
+						type="text/javascript"
+						src="https://lucentanxiouslyfleeting.com/5194438181bace0f74e7b8f17db001fa/invoke.js"
+					></script>
+				</div>
+				<div class="ad-mobile">
+					<script type="text/javascript">
+						atOptions = {
+							key: "4997605b13cabd6b8c0e863a3a4a35ae",
+							format: "iframe",
+							height: 50,
+							width: 320,
+							params: {},
+						};
+					</script>
+					<script
+						type="text/javascript"
+						src="https://lucentanxiouslyfleeting.com/4997605b13cabd6b8c0e863a3a4a35ae/invoke.js"
+					></script>
+				</div>
+			</div>
+
+			<div class="content-layout">
+				<section class="main-content">
+					{
+						error ? (
+							<div class="error-message">{error}</div>
+						) : eventData ? (
+							<div>
+								<div class="event-header">
+									<div class="event-info">
+										<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+											{eventData.sch_home_logo && (
+												<img
+													class="event-logo"
+													src={
+														eventData.sch_home_logo
+													}
+													alt="home"
+												/>
+											)}
+											<h1 style="margin:0">
+												{eventData.teams}
+												{eventData.live_status ===
+													1 && (
+													<span class="live-badge">
+														Live
+													</span>
+												)}
+											</h1>
+											{eventData.sch_away_logo && (
+												<img
+													class="event-logo"
+													src={
+														eventData.sch_away_logo
+													}
+													alt="away"
+												/>
+											)}
+										</div>
+										<div class="meta">
+											{eventData.sch_league && (
+												<span>
+													{eventData.sch_league}
+												</span>
+											)}
+											{eventData.event_date && (
+												<span>
+													{" "}
+													• {eventData.event_date}
+												</span>
+											)}
+											{eventData.event_time && (
+												<span>
+													{" "}
+													• {eventData.event_time}
+												</span>
+											)}
+										</div>
+									</div>
+								</div>
+								<div class="event-content">
+									<p>
+										<strong>Event ID:</strong>{" "}
+										{eventData.id || eventData.sch_id}
+									</p>
+									{eventData.sch_sport && (
+										<p>
+											<strong>Sport:</strong>{" "}
+											{eventData.sch_sport}
+										</p>
+									)}
+									{eventData.sch_league && (
+										<p>
+											<strong>League:</strong>{" "}
+											{eventData.sch_league}
+										</p>
+									)}
+									{eventData.teams && (
+										<p>
+											<strong>Teams:</strong>{" "}
+											{eventData.teams}
+										</p>
+									)}
+									{eventData.event_date && (
+										<p>
+											<strong>Date:</strong>{" "}
+											{eventData.event_date}
+										</p>
+									)}
+									{eventData.event_time && (
+										<p>
+											<strong>Time:</strong>{" "}
+											{eventData.event_time}
+										</p>
+									)}
+								</div>
+
+								{eventData.live_status === 1 &&
+								site.stream_links &&
+								site.stream_links.length > 0 ? (
+									<div class="stream-links-section">
+										<h2 class="stream-links-title">
+											📺 Available Streams
+										</h2>
+										<div class="stream-links-grid">
+											{site.stream_links.map(
+												(link, index) => (
+													<a
+														href={`${link.iframe}${eventData.channel_id || eventData.id || eventData.sch_id}`}
+														target="_blank"
+														rel="nofollow noopener noreferrer"
+														class="stream-link-card"
+													>
+														<div class="stream-link-header">
+															<span class="stream-link-name">
+																{link.site}
+															</span>
+															<span class="stream-link-badge">
+																{
+																	link.resolution
+																}
+															</span>
+														</div>
+														<div class="stream-link-details">
+															<div class="stream-detail">
+																<span>📊</span>{" "}
+																{link.bitrate}
+															</div>
+															<div class="stream-detail">
+																<span>🌐</span>{" "}
+																{link.language}
+															</div>
+															<div class="stream-detail">
+																<span>📱</span>{" "}
+																{
+																	link.compatibility
+																}
+															</div>
+															<div class="stream-detail">
+																<span>📺</span>{" "}
+																{link.channel}
+															</div>
+															<div class="stream-detail">
+																<span>🔔</span>{" "}
+																{link.ads} Ad(s)
+															</div>
+														</div>
+														<div class="stream-link-cta">
+															Watch Now →
+														</div>
+													</a>
+												),
+											)}
+										</div>
+									</div>
+								) : (
+									<div class="watch-live-message">
+										🕒 Stream links will be available when
+										the event goes live
+									</div>
+								)}
+
+								<article class="seo-content">
+									<h1>
+										Watch {eventData.teams} Live Stream on{" "}
+										{site.site_keyword}
+									</h1>
+
+									<p>
+										Looking for a reliable way to watch{" "}
+										<strong>{eventData.teams}</strong> live?{" "}
+										{site.site_keyword} provides
+										high-quality streaming options for{" "}
+										{eventData.sch_league ||
+											"this exciting match"}{" "}
+										scheduled on {eventData.event_date} at{" "}
+										{eventData.event_time}. Whether you're a
+										dedicated fan or just catching up on the
+										action, our platform delivers seamless
+										access to live sports entertainment.
+									</p>
+
+									<h2>
+										How to Watch {eventData.teams} Live
+										Stream
+									</h2>
+
+									<p>
+										Streaming live sports has never been
+										easier with {site.site_keyword}. Our
+										platform aggregates the best streaming
+										sources to bring you uninterrupted
+										coverage of{" "}
+										{eventData.sch_sport ||
+											"major sporting events"}
+										. For this match between{" "}
+										{eventData.teams}, we offer multiple
+										streaming options to ensure you never
+										miss a moment of the action. Simply
+										click the "Watch Live" button above when
+										the stream becomes available, typically
+										one hour before kickoff.
+									</p>
+
+									<p>
+										Our service is designed with sports fans
+										in mind. We understand the importance of
+										watching your favorite teams compete in
+										real-time, which is why{" "}
+										{site.site_keyword} prioritizes stream
+										quality and reliability. Whether you're
+										watching on desktop, mobile, or tablet,
+										our responsive platform adapts to your
+										device for the best viewing experience.
+									</p>
+
+									<h2>
+										Why Choose {site.site_keyword} for Live
+										Sports Streaming
+									</h2>
+
+									<p>
+										{site.site_keyword} has established
+										itself as a trusted destination for
+										sports streaming enthusiasts worldwide.
+										Our platform offers several advantages
+										that make it the preferred choice for
+										fans looking to watch{" "}
+										{eventData.sch_league ||
+											"competitive sports"}{" "}
+										matches online. First and foremost, we
+										provide free access to high-quality
+										streams without requiring complicated
+										sign-ups or subscriptions.
+									</p>
+
+									<p>
+										The streaming experience on{" "}
+										{site.site_keyword} is optimized for
+										performance. We work continuously to
+										ensure our links are active and
+										functional, providing multiple backup
+										options when available. For today's
+										matchup featuring {eventData.teams},
+										we've curated the best available streams
+										to guarantee you won't miss any crucial
+										moments of the game.
+									</p>
+
+									<p>
+										Additionally, {site.site_keyword}{" "}
+										maintains an up-to-date schedule of
+										upcoming matches across various sports
+										and leagues. Whether you're following{" "}
+										{eventData.sch_sport || "football"},
+										basketball, hockey, or other popular
+										sports, our comprehensive schedule keeps
+										you informed about when and where to
+										catch your favorite teams in action.
+									</p>
+
+									<h2>
+										About{" "}
+										{eventData.sch_league || "This League"}{" "}
+										Streaming
+									</h2>
+
+									<p>
+										{eventData.sch_league ||
+											"Professional sports leagues"}{" "}
+										attract millions of viewers globally,
+										and {site.site_keyword} ensures fans can
+										access these matches regardless of their
+										location. The competitive nature of{" "}
+										{eventData.sch_league ||
+											"top-tier sports"}{" "}
+										creates exciting matchups that deserve
+										to be watched live, and our platform
+										makes this possible for everyone.
+									</p>
+
+									<p>
+										This particular match between{" "}
+										{eventData.teams} promises to deliver
+										exceptional entertainment. Both teams
+										bring their unique strengths to the
+										competition, making it a must-watch
+										event for any sports enthusiast.{" "}
+										{site.site_keyword} recognizes the
+										significance of such matchups and
+										strives to provide the best possible
+										streaming experience for our users.
+									</p>
+
+									<h2>Stream Quality and Reliability</h2>
+
+									<p>
+										When it comes to live sports streaming,
+										quality matters. {site.site_keyword}{" "}
+										prioritizes delivering high-definition
+										streams whenever possible, ensuring you
+										can follow every play, goal, or score
+										with crystal clarity. For the{" "}
+										{eventData.teams} match scheduled for{" "}
+										{eventData.event_date}, we're committed
+										to providing streams that meet our high
+										standards.
+									</p>
+
+									<p>
+										Our technical team works around the
+										clock to monitor stream performance and
+										address any issues promptly. This
+										dedication to quality means that when
+										you choose {site.site_keyword} to watch{" "}
+										{eventData.sch_sport || "sports"}{" "}
+										events, you're selecting a service that
+										values your viewing experience as much
+										as you do.
+									</p>
+
+									<h2>Mobile Streaming Capabilities</h2>
+
+									<p>
+										In today's mobile-first world, the
+										ability to watch sports on-the-go is
+										essential. {site.site_keyword} fully
+										supports mobile streaming, allowing you
+										to watch {eventData.teams} from your
+										smartphone or tablet. Whether you're
+										commuting, traveling, or simply prefer
+										watching on a mobile device, our
+										platform delivers the same high-quality
+										experience across all screen sizes.
+									</p>
+
+									<p>
+										The mobile optimization extends beyond
+										just video playback. Our interface is
+										designed to be touch-friendly and
+										intuitive, making it easy to navigate
+										and find the streams you want. This
+										ensures that fans can access{" "}
+										{eventData.sch_league ||
+											"their favorite leagues"}{" "}
+										content wherever they are, whenever they
+										want.
+									</p>
+
+									<h2>Community and Fan Engagement</h2>
+
+									<p>
+										{site.site_keyword} isn't just about
+										streaming – it's about bringing sports
+										fans together. Our platform serves
+										thousands of viewers who share a passion
+										for live sports entertainment. When you
+										watch {eventData.teams} on{" "}
+										{site.site_keyword}, you're joining a
+										global community of fans who appreciate
+										quality sports coverage.
+									</p>
+
+									<p>
+										We value feedback from our community and
+										continuously work to improve our service
+										based on user suggestions. This
+										collaborative approach has helped{" "}
+										{site.site_keyword} become one of the
+										most reliable destinations for live
+										sports streaming, particularly for{" "}
+										{eventData.sch_sport ||
+											"popular sports"}{" "}
+										competitions.
+									</p>
+
+									<h2>Schedule and Upcoming Matches</h2>
+
+									<p>
+										Beyond today's matchup between{" "}
+										{eventData.teams}, {site.site_keyword}{" "}
+										maintains a comprehensive schedule of
+										upcoming sports events. Our calendar is
+										regularly updated to include fixtures
+										from{" "}
+										{eventData.sch_league ||
+											"major leagues"}{" "}
+										and other competitions, ensuring you
+										never miss an important game.
+									</p>
+
+									<p>
+										Planning ahead is easy with{" "}
+										{site.site_keyword}. You can browse
+										upcoming matches, set reminders, and
+										prepare for game day well in advance.
+										This forward-thinking approach helps
+										dedicated fans organize their viewing
+										schedule and ensures they're always
+										ready when their favorite teams take the
+										field.
+									</p>
+
+									<h2>Legal and Ethical Considerations</h2>
+
+									<p>
+										At {site.site_keyword}, we take
+										intellectual property rights seriously.
+										Our platform aggregates publicly
+										available streaming links and does not
+										host any content directly. We encourage
+										users to support official broadcasters
+										when possible and to be aware of local
+										broadcasting regulations.
+									</p>
+
+									<p>
+										The sports streaming landscape continues
+										to evolve, and {site.site_keyword}{" "}
+										remains committed to operating within
+										ethical boundaries while providing fans
+										access to the sports content they love.
+										We believe in transparency and regularly
+										update our practices to align with
+										industry standards and legal
+										requirements.
+									</p>
+
+									<h2>
+										Getting Started with {site.site_keyword}
+									</h2>
+
+									<p>
+										Starting your streaming journey with{" "}
+										{site.site_keyword} is straightforward.
+										For the {eventData.teams} match on{" "}
+										{eventData.event_date}, simply visit
+										this page approximately one hour before
+										the scheduled kickoff time. The "Watch
+										Live" button will become active, giving
+										you immediate access to available
+										streams.
+									</p>
+
+									<p>
+										No registration, no hidden fees, and no
+										complicated setup processes – just pure
+										sports streaming at your fingertips.{" "}
+										{site.site_keyword} believes that
+										watching{" "}
+										{eventData.sch_sport || "sports"} should
+										be accessible to everyone, and our
+										user-friendly approach reflects this
+										philosophy.
+									</p>
+
+									<p>
+										Join thousands of satisfied viewers who
+										trust {site.site_keyword} for their live
+										sports streaming needs. Whether you're
+										watching {eventData.teams} today or
+										exploring other matches from{" "}
+										{eventData.sch_league ||
+											"various leagues"}
+										, we're here to provide reliable,
+										high-quality streams that bring the
+										excitement of live sports directly to
+										your screen.
+									</p>
+								</article>
+							</div>
+						) : (
+							<div class="error-message">
+								Loading event details...
+							</div>
+						)
+					}
+				</section>
+
+				<aside class="sidebar">
+					{
+						site.social_links && site.social_links.length > 0 && (
+							<div class="sidebar-widget social-links-widget">
+								<h3>Follow Us</h3>
+								<div class="social-links-grid">
+									{site.social_links.map((link) => (
+										<a
+											href={link.href}
+											target="_blank"
+											rel="noopener noreferrer"
+											class="social-link-item"
+											title={link.text}
+										>
+											<img
+												src={link.image}
+												alt={link.text}
+												loading="lazy"
+											/>
+										</a>
+									))}
+								</div>
+							</div>
+						)
+					}
+					<div class="sidebar-widget">
+						<script type="text/javascript">
+							atOptions = {
+								key: "d2c453b6d89d67613ccc7f1230c199e8",
+								format: "iframe",
+								height: 250,
+								width: 300,
+								params: {},
+							};
+						</script>
+						<script
+							type="text/javascript"
+							src="https://lucentanxiouslyfleeting.com/d2c453b6d89d67613ccc7f1230c199e8/invoke.js"
+						></script>
+					</div>
+					<div class="sidebar-widget">
+						<script type="text/javascript">
+							atOptions = {
+								key: "9322531d207569ff4ada18981673dcfa",
+								format: "iframe",
+								height: 300,
+								width: 160,
+								params: {},
+							};
+						</script>
+						<script
+							type="text/javascript"
+							src="https://lucentanxiouslyfleeting.com/9322531d207569ff4ada18981673dcfa/invoke.js"
+						></script>
+					</div>
+				</aside>
+			</div>
+		</main>
+
+		<footer>
+			<div class="footer-inner">
+				<div style="display:none;">
+					<!-- Histats.com  (div with counter) -->
+					<div id="histats_counter"></div>
+					<!-- Histats.com  START  (aync)-->
+					<script type="text/javascript">
+						var _Hasync = _Hasync || [];
+						_Hasync.push([
+							"Histats.start",
+							"1,5006302,4,511,95,18,00000000",
+						]);
+						_Hasync.push(["Histats.fasi", "1"]);
+						_Hasync.push(["Histats.track_hits", ""]);
+						(function () {
+							var hs = document.createElement("script");
+							hs.type = "text/javascript";
+							hs.async = true;
+							hs.src = "//s10.histats.com/js15_as.js";
+							(
+								document.getElementsByTagName("head")[0] ||
+								document.getElementsByTagName("body")[0]
+							).appendChild(hs);
+						})();
+					</script>
+					<noscript
+						><a href="/" target="_blank"
+							><img
+								src="//sstatic1.histats.com/0.gif?5006302&101"
+								alt="site hit counter"
+								border="0"
+							/></a
+						></noscript
+					>
+					<!-- Histats.com  END  -->
+				</div>
+				<div class="sitename">{site.sitename}</div>
+				<div style="margin-top:6px" set:html={site.disclaimer_html} />
+				{
+					site.footer_links && site.footer_links.length > 0 && (
+						<div class="footer-links">
+							{site.footer_links.map((link) => (
+								<a
+									href={link.href}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									{link.text}
+								</a>
+							))}
+						</div>
+					)
+				}
+				{
+					site.policy_links && site.policy_links.length > 0 && (
+						<div class="policy-links">
+							{site.policy_links.map((link) => (
+								<a href={link.href}>{link.text}</a>
+							))}
+						</div>
+					)
+				}
+			</div>
+		</footer>
+
+		<div class="sticky-ad" id="stickyAd">
+			<button
+				class="sticky-ad-close"
+				id="closeStickyAd"
+				aria-label="Close ad">&times;</button
+			>
+			<div class="sticky-ad-content">
+				<div class="ad-desktop">
+					<script type="text/javascript">
+						atOptions = {
+							key: "0ac14d6aa1915b7d6918316c68ad1651",
+							format: "iframe",
+							height: 90,
+							width: 728,
+							params: {},
+						};
+					</script>
+					<script
+						type="text/javascript"
+						src="https://lucentanxiouslyfleeting.com/0ac14d6aa1915b7d6918316c68ad1651/invoke.js"
+					></script>
+				</div>
+				<div class="ad-mobile">
+					<script type="text/javascript">
+						atOptions = {
+							key: "4997605b13cabd6b8c0e863a3a4a35ae",
+							format: "iframe",
+							height: 50,
+							width: 320,
+							params: {},
+						};
+					</script>
+					<script
+						type="text/javascript"
+						src="https://lucentanxiouslyfleeting.com/4997605b13cabd6b8c0e863a3a4a35ae/invoke.js"
+					></script>
+				</div>
+			</div>
+		</div>
+
+		<script>
+			const stickyAd = document.getElementById("stickyAd");
+			const closeStickyAd = document.getElementById("closeStickyAd");
+
+			closeStickyAd?.addEventListener("click", () => {
+				stickyAd?.classList.add("hidden");
+			});
+		</script>
+	</body>
+</html>

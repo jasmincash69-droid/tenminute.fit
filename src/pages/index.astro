@@ -1,0 +1,948 @@
+---
+// @ts-nocheck
+// Server-side fetch: this runs at build time (SSG) or on the server (SSR),
+// so the browser will NOT call the external API directly and the remote URL
+// will not appear in the client's network tab.
+import site from "../data/site.json";
+import { Content as ArticleContent } from "../data/article.md";
+
+const canonicalURL = new URL(Astro.url.pathname, Astro.site || Astro.url.origin)
+	.href;
+const ogImageURL = new URL(site.og_image, Astro.site || Astro.url.origin).href;
+
+let sportGroups = [];
+
+try {
+	const res = await fetch(
+		"https://spanelv2.andrhino.com/api/v2/appscheduleapi",
+	);
+	if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);
+	const data = await res.json();
+
+	for (const day of data) {
+		const date = day.date || "";
+		if (!Array.isArray(day.schedule)) continue;
+		for (const sport of day.schedule) {
+			const sportName = sport.sport || "";
+			const sportLogo = sport.game_logo || "";
+			const cards = [];
+
+			if (!Array.isArray(sport.league_schedule)) continue;
+			for (const ev of sport.league_schedule) {
+				const sch_id = ev.sch_id || "";
+				const sch_sport = encodeURIComponent(
+					(sportName || "").toLowerCase().replace(/\s+/g, "-"),
+				);
+				const sch_league = encodeURIComponent(
+					(ev.sch_league || "").toLowerCase().replace(/\s+/g, "-"),
+				);
+				const teams = encodeURIComponent(
+					(ev.teams || "").toLowerCase().replace(/\s+/g, "-"),
+				);
+				const href = sch_id
+					? `/watch-live/${sch_sport}/${sch_league}/${teams}/${sch_id}`
+					: "#";
+
+				cards.push({
+					date: ev.event_date || "",
+					league: (ev.sch_league || "").toUpperCase(),
+					time: ev.event_time || "",
+					teams: ev.teams || "",
+					href,
+					home_logo: ev.sch_home_logo || "",
+					away_logo: ev.sch_away_logo || "",
+					live_status: ev.live_status || 0,
+				});
+			}
+
+			if (cards.length > 0) {
+				sportGroups.push({
+					sport: sportName,
+					logo: sportLogo,
+					cards,
+				});
+			}
+		}
+	}
+} catch (err) {
+	console.error("Error fetching schedule API:", err);
+}
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="viewport" content="width=device-width" />
+		<meta
+			name="google-site-verification"
+			content="u0fSJFruJFBpssbcOJyRCzI9-tsAsbZxN3NM9e0ZHp4"
+		/>
+		<meta name="msvalidate.01" content="B8D5946CEFD5167A9423C3AF41926B7A" />
+		<title>{site.meta_title || site.sitename}</title>
+		<meta
+			itemprop="description"
+			name="description"
+			content={site.meta_description}
+		/>
+		<meta name="keywords" content={site.meta_keywords} />
+		<link rel="canonical" href={canonicalURL} />
+
+		<!-- Open Graph / Facebook -->
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={canonicalURL} />
+		<meta property="og:title" content={site.meta_title || site.sitename} />
+		<meta property="og:description" content={site.meta_description} />
+		<meta property="og:image" content={ogImageURL} />
+
+		<!-- Twitter -->
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:url" content={canonicalURL} />
+		<meta name="twitter:title" content={site.meta_title || site.sitename} />
+		<meta name="twitter:description" content={site.meta_description} />
+		<meta name="twitter:image" content={ogImageURL} />
+
+		<style>
+			:root {
+				--bg: #0e1621;
+				--card: #1e4e5f;
+				--footer: #090e15;
+			}
+			html {
+				scroll-behavior: smooth;
+			}
+			html,
+			body {
+				height: 100%;
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				font-family:
+					system-ui,
+					Segoe UI,
+					Arial;
+				font-size: 18px;
+				color: #fff;
+				display: flex;
+				flex-direction: column;
+				min-height: 100vh;
+				overflow-x: hidden;
+			}
+			main {
+				flex: 1;
+			}
+			.container {
+				max-width: 1100px;
+				margin: 0 auto;
+				padding: 24px;
+			}
+			header {
+				background: #090e15;
+				padding: 0;
+				min-height: 50px;
+				display: flex;
+				align-items: center;
+			}
+			header .brand {
+				color: #fff;
+				font-weight: 700;
+				font-size: 24px;
+				text-decoration: none;
+			}
+			header .container {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				flex-wrap: wrap;
+				gap: 12px;
+				padding: 0 24px;
+				width: 100%;
+			}
+			.sport-nav {
+				display: flex;
+				gap: 12px;
+				flex-wrap: wrap;
+				align-items: center;
+			}
+			.sport-nav a {
+				color: #ddd;
+				text-decoration: none;
+				font-size: 16px;
+				padding: 4px 8px;
+				border-radius: 4px;
+				transition: background 0.2s;
+			}
+			.sport-nav a:hover {
+				background: rgba(255, 255, 255, 0.1);
+			}
+			.hero {
+				padding: 24px 0;
+			}
+			.search-box {
+				margin-bottom: 24px;
+				padding: 0 12px;
+			}
+			.search-box input {
+				width: 100%;
+				max-width: 100%;
+				padding: 12px 16px;
+				background: rgba(255, 255, 255, 0.05);
+				border: 1px solid rgba(255, 255, 255, 0.1);
+				border-radius: 8px;
+				color: #fff;
+				font-size: 16px;
+				outline: none;
+				box-sizing: border-box;
+			}
+			.search-box input::placeholder {
+				color: #888;
+			}
+			.search-box input:focus {
+				border-color: rgba(255, 255, 255, 0.3);
+				background: rgba(255, 255, 255, 0.08);
+			}
+			.ad-banner {
+				margin: 24px 0;
+				display: flex;
+				justify-content: center;
+				align-items: center;
+				min-height: 90px;
+			}
+			.ad-desktop {
+				display: block;
+			}
+			.ad-mobile {
+				display: none;
+			}
+			@media (max-width: 768px) {
+				.ad-desktop {
+					display: none;
+				}
+				.ad-mobile {
+					display: block;
+				}
+				.ad-banner {
+					min-height: 50px;
+				}
+			}
+			.sticky-ad {
+				position: fixed;
+				bottom: 0;
+				left: 0;
+				right: 0;
+				background: rgba(0, 0, 0, 0.95);
+				padding: 10px;
+				display: flex;
+				justify-content: center;
+				align-items: center;
+				z-index: 9999;
+				box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.5);
+				transition: transform 0.3s ease;
+			}
+			.sticky-ad.hidden {
+				transform: translateY(100%);
+			}
+			.sticky-ad-content {
+				display: flex;
+				justify-content: center;
+				align-items: center;
+			}
+			.sticky-ad-close {
+				position: absolute;
+				top: 5px;
+				right: 10px;
+				background: #c62828;
+				border: none;
+				color: #fff;
+				font-size: 18px;
+				width: 24px;
+				height: 24px;
+				border-radius: 50%;
+				cursor: pointer;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				line-height: 1;
+				padding: 0;
+				transition: background 0.2s;
+				font-weight: 700;
+			}
+			.sticky-ad-close:hover {
+				background: #d32f2f;
+			}
+			@media (max-width: 768px) {
+				.sticky-ad {
+					padding: 8px;
+				}
+				.sticky-ad-close {
+					width: 22px;
+					height: 22px;
+					font-size: 16px;
+					top: 3px;
+					right: 5px;
+				}
+			}
+			.sport-section {
+				margin-top: 32px;
+				scroll-margin-top: 100px;
+			}
+			.sport-header {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				margin-bottom: 16px;
+			}
+			.sport-header img {
+				width: 48px;
+				height: 48px;
+				object-fit: contain;
+			}
+			.sport-header h2 {
+				margin: 0;
+				font-size: 22px;
+				color: #fff;
+			}
+			.cards {
+				display: flex;
+				flex-direction: column;
+				gap: 16px;
+				margin-top: 16px;
+			}
+			.content-layout {
+				display: grid;
+				grid-template-columns: 1fr 300px;
+				gap: 24px;
+				margin-top: 24px;
+			}
+			.main-content {
+				min-width: 0;
+			}
+			.sidebar {
+				position: sticky;
+				top: 24px;
+				height: fit-content;
+			}
+			.sidebar-widget {
+				background: rgba(30, 78, 95, 0.3);
+				border-radius: 8px;
+				margin-bottom: 16px;
+				border: 1px solid rgba(255, 255, 255, 0.05);
+			}
+			.sidebar-widget h3 {
+				margin: 0 0 0 0;
+				font-size: 18px;
+				color: #fff;
+				border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+				padding-bottom: 10px;
+			}
+			.sidebar-widget ul {
+				list-style: none;
+				padding: 0;
+				margin: 0;
+			}
+			.sidebar-widget li {
+				margin-bottom: 12px;
+			}
+			.sidebar-widget a {
+				color: #bbb;
+				text-decoration: none;
+				display: block;
+				padding: 8px 0;
+				transition: color 0.2s;
+			}
+			.sidebar-widget a:hover {
+				color: #fff;
+			}
+			.social-links-widget {
+				padding: 12px;
+			}
+			.social-links-widget h3 {
+				padding: 0 0 10px 0;
+			}
+			.social-links-grid {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+			}
+			.social-link-item {
+				display: block;
+				border-radius: 6px;
+				overflow: hidden;
+				transition:
+					transform 0.2s,
+					box-shadow 0.2s;
+			}
+			.social-link-item:hover {
+				transform: scale(1.03);
+				box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+			}
+			.social-link-item img {
+				width: 100%;
+				height: auto;
+				display: block;
+			}
+			@media (max-width: 968px) {
+				.content-layout {
+					grid-template-columns: 1fr;
+					gap: 24px;
+				}
+				.sidebar {
+					position: static;
+					order: -1;
+				}
+			}
+			.article-section {
+				margin-top: 48px;
+				padding: 24px;
+				background: rgba(30, 78, 95, 0.3);
+				border-radius: 8px;
+				color: #ccc;
+				line-height: 1.6;
+			}
+			.card {
+				background: var(--card);
+				padding: 12px;
+				border-radius: 8px;
+				color: #fff;
+				text-decoration: none;
+				display: flex;
+				align-items: center;
+				gap: 12px;
+			}
+			.card .team-logo {
+				width: 24px;
+				height: 24px;
+				border-radius: 50%;
+				object-fit: cover;
+				background: rgba(255, 255, 255, 0.05);
+				flex-shrink: 0;
+			}
+			.card .placeholder-logo {
+				width: 24px;
+				height: 24px;
+				border-radius: 50%;
+				background: rgba(255, 255, 255, 0.08);
+				flex-shrink: 0;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				color: #666;
+				font-size: 12px;
+			}
+			.card .card-body {
+				flex: 1;
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			.card .card-content {
+				flex: 1;
+			}
+			.card h3 {
+				margin: 0 0 6px 0;
+				font-size: 20px;
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			.card .live-badge {
+				background: #c62828;
+				color: #fff;
+				font-size: 11px;
+				font-weight: 700;
+				padding: 3px 8px;
+				border-radius: 4px;
+				text-transform: uppercase;
+				margin-left: auto;
+			}
+			.card .meta {
+				font-size: 15px;
+				color: #d6eef5;
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			header .container {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+			}
+			nav {
+				margin: 0;
+			}
+			nav a {
+				color: #ddd;
+				margin-left: 12px;
+				text-decoration: none;
+			}
+			footer {
+				background: var(--footer);
+				padding: 18px 0;
+				margin: 0;
+				color: #ccc;
+				width: 100vw;
+				position: relative;
+				left: 50%;
+				right: 50%;
+				margin-left: -50vw;
+				margin-right: -50vw;
+			}
+			footer .footer-inner {
+				width: 100%;
+				margin: 0;
+				padding: 0 12px;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				text-align: center;
+				box-sizing: border-box;
+			}
+			.footer-inner .sitename {
+				font-weight: 700;
+				color: #fff;
+				margin-bottom: 8px;
+			}
+			.footer-links {
+				margin-top: 10px;
+				display: flex;
+				gap: 12px;
+				justify-content: center;
+				flex-wrap: wrap;
+			}
+			.footer-links a {
+				color: #bbb;
+			}
+			.policy-links {
+				margin-top: 12px;
+				display: flex;
+				gap: 12px;
+				justify-content: center;
+				flex-wrap: wrap;
+				padding-top: 12px;
+				border-top: 1px solid #333;
+				width: 100%;
+				max-width: 100vw;
+			}
+			.policy-links a {
+				color: #999;
+				font-size: 13px;
+			}
+		</style>
+
+		<script type="text/javascript" data-cfasync="false">
+			/*<![CDATA[/* */
+			(function () {
+				var k = window,
+					i = "bada06f07681e432c9b89f91b8e1b870",
+					t = [
+						["siteId", 79 - 942 * 478 + 5589622],
+						["minBid", 0],
+						["popundersPerIP", "0"],
+						["delayBetween", 0],
+						["default", false],
+						["defaultPerDay", 0],
+						["topmostLayer", "auto"],
+					],
+					a = [
+						"d3d3LmRpc3BsYXl2ZXJ0aXNpbmcuY29tL1ludUsvelhUUG9zL2xmb3JtYXR0ZXIubWluLmpz",
+						"ZDNtem9rdHk5NTFjNXcuY2xvdWRmcm9udC5uZXQvYWdhLWxpdGUubWluLmpz",
+						"d3d3Lm94cXVqdnJkbGRsLmNvbS9hZi91U1RleWQvaWZvcm1hdHRlci5taW4uanM=",
+						"d3d3LmF6eXBmc3NzZmpjb2xzLmNvbS94Z2EtbGl0ZS5taW4uanM=",
+					],
+					d = -1,
+					u,
+					c,
+					l = function () {
+						clearTimeout(c);
+						d++;
+						if (
+							a[d] &&
+							!(1795247053000 < new Date().getTime() && 1 < d)
+						) {
+							u = k.document.createElement("script");
+							u.type = "text/javascript";
+							u.async = !0;
+							var w =
+								k.document.getElementsByTagName("script")[0];
+							u.src = "https://" + atob(a[d]);
+							u.crossOrigin = "anonymous";
+							u.onerror = l;
+							u.onload = function () {
+								clearTimeout(c);
+								k[i.slice(0, 16) + i.slice(0, 16)] || l();
+							};
+							c = setTimeout(l, 5e3);
+							w.parentNode.insertBefore(u, w);
+						}
+					};
+				if (!k[i]) {
+					try {
+						Object.freeze((k[i] = t));
+					} catch (e) {}
+					l();
+				}
+			})();
+			/*]]>/* */
+		</script>
+	</head>
+	<body>
+		<header>
+			<div class="container">
+				<a class="brand" href="/">{site.sitename}</a>
+				<nav class="sport-nav">
+					{
+						sportGroups.map((group) => (
+							<a
+								href={`#${group.sport.toLowerCase().replace(/\s+/g, "-")}`}
+							>
+								{group.sport}
+							</a>
+						))
+					}
+				</nav>
+			</div>
+		</header>
+
+		<main class="container">
+			<section class="hero">
+				<div set:html={site.main_content_html} />
+			</section>
+
+			<div class="ad-banner">
+				<div class="ad-desktop">
+					<script type="text/javascript">
+						atOptions = {
+							key: "5194438181bace0f74e7b8f17db001fa",
+							format: "iframe",
+							height: 90,
+							width: 728,
+							params: {},
+						};
+					</script>
+					<script
+						type="text/javascript"
+						src="https://lucentanxiouslyfleeting.com/5194438181bace0f74e7b8f17db001fa/invoke.js"
+					></script>
+				</div>
+				<div class="ad-mobile">
+					<script type="text/javascript">
+						atOptions = {
+							key: "4997605b13cabd6b8c0e863a3a4a35ae",
+							format: "iframe",
+							height: 50,
+							width: 320,
+							params: {},
+						};
+					</script>
+					<script
+						type="text/javascript"
+						src="https://lucentanxiouslyfleeting.com/4997605b13cabd6b8c0e863a3a4a35ae/invoke.js"
+					></script>
+				</div>
+			</div>
+
+			<div class="content-layout">
+				<section class="main-content">
+					<div class="search-box">
+						<input
+							type="text"
+							id="searchInput"
+							placeholder="Search teams, leagues, or sports..."
+						/>
+					</div>
+					<h2>Schedules</h2>
+					{
+						sportGroups.length === 0 ? (
+							<div style="color:#bbb">
+								No schedule data available.
+							</div>
+						) : (
+							sportGroups.map((group) => (
+								<div
+									class="sport-section"
+									id={group.sport
+										.toLowerCase()
+										.replace(/\s+/g, "-")}
+								>
+									<div class="sport-header">
+										{group.logo && (
+											<img
+												src={group.logo}
+												alt={group.sport}
+											/>
+										)}
+										<h2>{group.sport}</h2>
+									</div>
+									<div class="cards">
+										{group.cards.map((c) => (
+											<a class="card" href={c.href}>
+												<div class="card-body">
+													<div class="card-content">
+														<h3>
+															{c.home_logo ? (
+																<img
+																	class="team-logo"
+																	src={
+																		c.home_logo
+																	}
+																	alt="home"
+																/>
+															) : (
+																<div class="placeholder-logo">
+																	?
+																</div>
+															)}
+															{c.teams}
+															{c.away_logo ? (
+																<img
+																	class="team-logo"
+																	src={
+																		c.away_logo
+																	}
+																	alt="away"
+																/>
+															) : (
+																<div class="placeholder-logo">
+																	?
+																</div>
+															)}
+														</h3>
+														<div class="meta">
+															{c.league} •{" "}
+															{c.date} • {c.time}
+															{c.live_status ===
+																1 && (
+																<span class="live-badge">
+																	Live
+																</span>
+															)}
+														</div>
+													</div>
+												</div>
+											</a>
+										))}
+									</div>
+								</div>
+							))
+						)
+					}
+
+					<div class="article-section">
+						<ArticleContent />
+					</div>
+				</section>
+
+				<aside class="sidebar">
+					{
+						site.social_links && site.social_links.length > 0 && (
+							<div class="sidebar-widget social-links-widget">
+								<h3>Follow Us</h3>
+								<div class="social-links-grid">
+									{site.social_links.map((link) => (
+										<a
+											href={link.href}
+											target="_blank"
+											rel="noopener noreferrer"
+											class="social-link-item"
+											title={link.text}
+										>
+											<img
+												src={link.image}
+												alt={link.text}
+												loading="lazy"
+											/>
+										</a>
+									))}
+								</div>
+							</div>
+						)
+					}
+					<div class="sidebar-widget">
+						<script type="text/javascript">
+							atOptions = {
+								key: "d2c453b6d89d67613ccc7f1230c199e8",
+								format: "iframe",
+								height: 250,
+								width: 300,
+								params: {},
+							};
+						</script>
+						<script
+							type="text/javascript"
+							src="https://lucentanxiouslyfleeting.com/d2c453b6d89d67613ccc7f1230c199e8/invoke.js"
+						></script>
+					</div>
+					<div class="sidebar-widget">
+						<script type="text/javascript">
+							atOptions = {
+								key: "9322531d207569ff4ada18981673dcfa",
+								format: "iframe",
+								height: 300,
+								width: 160,
+								params: {},
+							};
+						</script>
+						<script
+							type="text/javascript"
+							src="https://lucentanxiouslyfleeting.com/9322531d207569ff4ada18981673dcfa/invoke.js"
+						></script>
+					</div>
+				</aside>
+			</div>
+		</main>
+
+		<footer>
+			<div class="footer-inner">
+				<div class="sitename">{site.sitename}</div>
+				<div style="margin-top:6px" set:html={site.disclaimer_html} />
+				{
+					site.footer_links && site.footer_links.length > 0 && (
+						<div class="footer-links">
+							{site.footer_links.map((link) => (
+								<a
+									href={link.href}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									{link.text}
+								</a>
+							))}
+						</div>
+					)
+				}
+				{
+					site.policy_links && site.policy_links.length > 0 && (
+						<div class="policy-links">
+							{site.policy_links.map((link) => (
+								<a href={link.href}>{link.text}</a>
+							))}
+						</div>
+					)
+				}
+			</div>
+		</footer>
+
+		<div class="sticky-ad" id="stickyAd">
+			<button
+				class="sticky-ad-close"
+				id="closeStickyAd"
+				aria-label="Close ad">&times;</button
+			>
+			<div class="sticky-ad-content">
+				<div class="ad-desktop">
+					<script type="text/javascript">
+						atOptions = {
+							key: "0ac14d6aa1915b7d6918316c68ad1651",
+							format: "iframe",
+							height: 90,
+							width: 728,
+							params: {},
+						};
+					</script>
+					<script
+						type="text/javascript"
+						src="https://lucentanxiouslyfleeting.com/0ac14d6aa1915b7d6918316c68ad1651/invoke.js"
+					></script>
+				</div>
+				<div class="ad-mobile">
+					<script type="text/javascript">
+						atOptions = {
+							key: "4997605b13cabd6b8c0e863a3a4a35ae",
+							format: "iframe",
+							height: 50,
+							width: 320,
+							params: {},
+						};
+					</script>
+					<script
+						type="text/javascript"
+						src="https://lucentanxiouslyfleeting.com/4997605b13cabd6b8c0e863a3a4a35ae/invoke.js"
+					></script>
+				</div>
+			</div>
+		</div>
+
+		<div style="display:none;">
+			<!-- Histats.com  (div with counter) -->
+			<div id="histats_counter"></div>
+			<!-- Histats.com  START  (aync)-->
+			<script type="text/javascript">
+				var _Hasync = _Hasync || [];
+				_Hasync.push([
+					"Histats.start",
+					"1,5006302,4,511,95,18,00000000",
+				]);
+				_Hasync.push(["Histats.fasi", "1"]);
+				_Hasync.push(["Histats.track_hits", ""]);
+				(function () {
+					var hs = document.createElement("script");
+					hs.type = "text/javascript";
+					hs.async = true;
+					hs.src = "//s10.histats.com/js15_as.js";
+					(
+						document.getElementsByTagName("head")[0] ||
+						document.getElementsByTagName("body")[0]
+					).appendChild(hs);
+				})();
+			</script>
+			<noscript
+				><a href="/" target="_blank"
+					><img
+						src="//sstatic1.histats.com/0.gif?5006302&101"
+						alt="site hit counter"
+						border="0"
+					/></a
+				></noscript
+			>
+			<!-- Histats.com  END  -->
+		</div>
+
+		<script>
+			const searchInput = document.getElementById(
+				"searchInput",
+			) as HTMLInputElement;
+			const cards = document.querySelectorAll(".card");
+			const sportSections = document.querySelectorAll(".sport-section");
+
+			searchInput?.addEventListener("input", (e) => {
+				const query = (e.target as HTMLInputElement).value
+					.toLowerCase()
+					.trim();
+
+				sportSections.forEach((section) => {
+					const sectionElement = section as HTMLElement;
+					let hasVisibleCards = false;
+
+					const sectionCards =
+						sectionElement.querySelectorAll(".card");
+					sectionCards.forEach((card) => {
+						const cardElement = card as HTMLElement;
+						const text =
+							cardElement.textContent?.toLowerCase() || "";
+
+						if (query === "" || text.includes(query)) {
+							cardElement.style.display = "";
+							hasVisibleCards = true;
+						} else {
+							cardElement.style.display = "none";
+						}
+					});
+
+					// Hide sport section if no cards are visible
+					sectionElement.style.display = hasVisibleCards
+						? ""
+						: "none";
+				});
+			});
+
+			// Sticky ad close functionality
+			const stickyAd = document.getElementById("stickyAd");
+			const closeStickyAd = document.getElementById("closeStickyAd");
+
+			closeStickyAd?.addEventListener("click", () => {
+				stickyAd?.classList.add("hidden");
+			});
+		</script>
+	</body>
+</html>

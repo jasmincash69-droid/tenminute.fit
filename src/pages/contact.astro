@@ -1,0 +1,66 @@
+---
+import site from "../data/site.json";
+const canonicalURL = new URL(Astro.url.pathname, Astro.site || Astro.url.origin)
+  .href;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Contact - {site.sitename}</title>
+    <meta name="description" content="Contact {site.sitename}" />
+    <link rel="canonical" href={canonicalURL} />
+    <meta name="robots" content="noindex, nofollow" />
+    <style>
+      body {
+        background: #0e1621;
+        font-size: 18px;
+        color: #fff;
+        font-family:
+          system-ui,
+          Segoe UI,
+          Arial;
+        margin: 0;
+      }
+      .container {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      header {
+        background: #090e15;
+        padding: 0;
+        min-height: 50px;
+        display: flex;
+        align-items: center;
+      }
+      header .container {
+        padding: 0 24px;
+        width: 100%;
+        display: flex;
+        align-items: center;
+      }
+      header .brand {
+        color: #fff;
+        font-weight: 700;
+        font-size: 24px;
+        text-decoration: none;
+      }
+      footer {
+        background: #090e15;
+        padding: 16px;
+        color: #ccc;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="container"><a class="brand" href="/">{site.sitename}</a></div>
+    </header>
+    <main class="container">
+      <div set:html={site.contact_html} />
+    </main>
+  </body>
+</html>
